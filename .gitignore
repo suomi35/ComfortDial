@@ -1,0 +1,9 @@
+.DS_Store
+*.swp
+*~
+
+# Android (see android/.gitignore for details)
+android/.gradle/
+android/local.properties
+android/.idea/
+android/**/build/
