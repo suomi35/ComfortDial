@@ -41,12 +41,12 @@ import com.comfortdials.ui.theme.meterColors
 
 /** Target sizes in sp; converted to viewBox units inside the scaled native canvas. */
 private object DialText {
-    const val scaleMajorSp = 13f
-    const val scaleCelsiusSp = 11f
-    const val legendSp = 13f
-    const val titleSp = 13f
-    const val comfortSp = 8f
-    const val titleRadiusOffset = 38f
+    const val SCALE_MAJOR_SP = 13f
+    const val SCALE_CESIUS_SP = 11f
+    const val LEGEND_SP = 13f
+    const val TITLE_SP = 13f
+    const val COMFORT_SP = 8f
+    const val TITLE_RADIUS_OFFSET = 38f
 }
 
 private fun textSizeInViewBox(sp: Float, density: Float, unit: Float) = sp * density / unit
@@ -168,11 +168,11 @@ fun ComfortDial(
 
         drawContext.canvas.nativeCanvas.withSave {
             scale(sc.unit, sc.unit)
-            val majorSize = textSizeInViewBox(DialText.scaleMajorSp, screenDensity, sc.unit)
-            val celsiusSize = textSizeInViewBox(DialText.scaleCelsiusSp, screenDensity, sc.unit)
-            val legendSize = textSizeInViewBox(DialText.legendSp, screenDensity, sc.unit)
-            val titleSize = textSizeInViewBox(DialText.titleSp, screenDensity, sc.unit)
-            val comfortSize = textSizeInViewBox(DialText.comfortSp, screenDensity, sc.unit)
+            val majorSize = textSizeInViewBox(DialText.SCALE_MAJOR_SP, screenDensity, sc.unit)
+            val celsiusSize = textSizeInViewBox(DialText.SCALE_CESIUS_SP, screenDensity, sc.unit)
+            val legendSize = textSizeInViewBox(DialText.LEGEND_SP, screenDensity, sc.unit)
+            val titleSize = textSizeInViewBox(DialText.TITLE_SP, screenDensity, sc.unit)
+            val comfortSize = textSizeInViewBox(DialText.COMFORT_SP, screenDensity, sc.unit)
 
             MeterConstants.majorTicks.forEach { value ->
                 val outer = value >= 40
@@ -185,8 +185,8 @@ fun ComfortDial(
             drawArcLabelNative(pT, tB.min - MeterConstants.LEGEND_OFFSET_VERTICAL, l + MeterConstants.LEGEND_OFFSET_HORIZONTAL_FAHRENHEIT, unitFahrenheit, legendSize, colors.ink, ScaleSide.Left, false)
             drawArcLabelNative(pT, tB.min - MeterConstants.LEGEND_OFFSET_VERTICAL_CELSIUS, li - MeterConstants.LEGEND_OFFSET_HORIZONTAL, unitCelsius, legendSize, colors.ink, ScaleSide.Left, false)
             drawArcLabelNative(pH, hB.min + MeterConstants.LEGEND_OFFSET_VERTICAL, l - MeterConstants.LEGEND_OFFSET_HORIZONTAL, unitRh, legendSize, colors.ink, ScaleSide.Right, false)
-            drawArcTitleNative(MeterGeometry.arcPath(pT, tB.min, tB.max, l + DialText.titleRadiusOffset), titleTemperature, colors.ink, titleSize)
-            drawArcTitleNative(MeterGeometry.arcPath(pH, hB.max, hB.min, l + DialText.titleRadiusOffset), titleHumidity, colors.ink, titleSize)
+            drawArcTitleNative(MeterGeometry.arcPath(pT, tB.min, tB.max, l + DialText.TITLE_RADIUS_OFFSET), titleTemperature, colors.ink, titleSize)
+            drawArcTitleNative(MeterGeometry.arcPath(pH, hB.max, hB.min, l + DialText.TITLE_RADIUS_OFFSET), titleHumidity, colors.ink, titleSize)
             drawComfortLabelNative(comfortPolygon, colors.ink, comfortSize, comfortLabel)
         }
     }
