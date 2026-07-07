@@ -1,4 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Comfort Meter</string>
+
+    <!-- Screen -->
+    <string name="heading_comfort_meter">COMFORT METER</string>
+    <string name="reading_temp_f">%1$.1f °F</string>
+    <string name="reading_temp_missing">-- °F</string>
+    <string name="reading_humidity">%1$.0f %% RH</string>
+    <string name="reading_humidity_missing">-- %% RH</string>
+    <string name="last_updated">Last updated %1$s</string>
+    <string name="time_updated_format">HH:mm</string>
+
+    <!-- Dial -->
+    <string name="dial_unit_fahrenheit">°F</string>
+    <string name="dial_unit_celsius">°C</string>
+    <string name="dial_unit_rh">%RH</string>
+    <string name="dial_title_temperature">Temperature</string>
+    <string name="dial_title_humidity">Humidity</string>
+    <string name="dial_comfort_label">COMFORT</string>
+
+    <!-- Comfort status -->
+    <string name="comfort_in_zone">In comfort zone</string>
+    <string name="comfort_outside_zone">Outside comfort zone</string>
+
+    <!-- Sensor / device status -->
+    <string name="status_waiting_sensors">Waiting for device sensors…</string>
+    <string name="status_waiting_readings">Waiting for device sensor readings…</string>
+    <string name="status_waiting_for">Waiting for %1$s…</string>
+    <string name="status_humidity_unavailable">Humidity sensor unavailable</string>
+    <string name="conjunction_and"> and </string>
+    <string name="list_separator">, </string>
+
+    <string name="sensor_temperature_sensor">temperature sensor</string>
+    <string name="sensor_temperature_reading">temperature reading</string>
+    <string name="sensor_humidity_or_barometer">humidity or barometer</string>
+    <string name="sensor_humidity_reading">humidity reading</string>
+    <string name="sensor_battery_temperature">battery temperature</string>
+    <string name="sensor_humidity_sensor">humidity sensor</string>
+    <string name="sensor_barometer_humidity_scale">barometer → humidity scale</string>
+    <string name="sensor_barometer">barometer</string>
+    <string name="sensor_none_detected">No environmental sensors detected on this device</string>
+    <string name="sensor_device_summary">Device: %1$s %2$s</string>
+    <string name="sensor_pressure_suffix">%1$.1f hPa</string>
 </resources>
