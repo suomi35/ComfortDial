@@ -6,17 +6,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
@@ -26,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.comfortdials.R
+import com.comfortdials.model.DataSource
 import com.comfortdials.model.DialTheme
 import com.comfortdials.model.MeterConstants
 import com.comfortdials.ui.preview.PreviewSamples
@@ -40,9 +52,12 @@ import java.time.format.DateTimeFormatter
 fun ComfortMeterScreen(
     state: ComfortMeterUiState,
     colors: MeterColors,
+    onOpenSettings: () -> Unit,
+    onDismissSettings: () -> Unit,
+    onDataSourceSelected: (DataSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(
@@ -51,10 +66,15 @@ fun ComfortMeterScreen(
                     radius = 1200f,
                 ),
             )
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
         Text(
             text = stringResource(R.string.heading_comfort_meter),
             color = colors.heading,
@@ -138,6 +158,32 @@ fun ComfortMeterScreen(
                 textAlign = TextAlign.Center,
             )
         }
+        }
+
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .size(40.dp)
+                .alpha(0.42f),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Settings,
+                contentDescription = stringResource(R.string.settings_cd),
+                tint = colors.muted,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+
+        if (state.settingsOpen) {
+            DataSourceSettingsDialog(
+                currentSource = state.dataSource,
+                colors = colors,
+                onSourceSelected = onDataSourceSelected,
+                onDismiss = onDismissSettings,
+            )
+        }
     }
 }
 
@@ -200,6 +246,9 @@ private fun ComfortMeterScreenWaitingPreview() {
     ComfortMeterScreen(
         state = PreviewSamples.waiting(),
         colors = meterColors(DialTheme.Dark),
+        onOpenSettings = {},
+        onDismissSettings = {},
+        onDataSourceSelected = {},
     )
 }
 
@@ -209,6 +258,9 @@ private fun ComfortMeterScreenOutsideDarkPreview() {
     ComfortMeterScreen(
         state = PreviewSamples.outsideComfortDark(),
         colors = meterColors(DialTheme.Dark),
+        onOpenSettings = {},
+        onDismissSettings = {},
+        onDataSourceSelected = {},
     )
 }
 
@@ -218,6 +270,9 @@ private fun ComfortMeterScreenComfortDarkPreview() {
     ComfortMeterScreen(
         state = PreviewSamples.inComfortDark(),
         colors = meterColors(DialTheme.Dark),
+        onOpenSettings = {},
+        onDismissSettings = {},
+        onDataSourceSelected = {},
     )
 }
 
@@ -227,6 +282,9 @@ private fun ComfortMeterScreenComfortLightPreview() {
     ComfortMeterScreen(
         state = PreviewSamples.inComfortLight(),
         colors = meterColors(DialTheme.Light),
+        onOpenSettings = {},
+        onDismissSettings = {},
+        onDataSourceSelected = {},
     )
 }
 
@@ -236,6 +294,21 @@ private fun ComfortMeterScreenErrorPreview() {
     ComfortMeterScreen(
         state = PreviewSamples.sensorError(),
         colors = meterColors(DialTheme.Dark),
+        onOpenSettings = {},
+        onDismissSettings = {},
+        onDataSourceSelected = {},
+    )
+}
+
+@Preview(name = "Screen · settings open", showBackground = true, backgroundColor = 0xFF12100E, widthDp = 400, heightDp = 780)
+@Composable
+private fun ComfortMeterScreenSettingsPreview() {
+    ComfortMeterScreen(
+        state = PreviewSamples.outsideComfortDark().copy(settingsOpen = true),
+        colors = meterColors(DialTheme.Dark),
+        onOpenSettings = {},
+        onDismissSettings = {},
+        onDataSourceSelected = {},
     )
 }
 
