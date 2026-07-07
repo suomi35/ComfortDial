@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,13 +19,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.comfortdials.R
 import com.comfortdials.model.DialTheme
 import com.comfortdials.model.MeterConstants
+import com.comfortdials.ui.preview.PreviewSamples
 import com.comfortdials.ui.theme.MeterColors
+import com.comfortdials.ui.theme.meterColors
 import com.comfortdials.viewmodel.ComfortMeterUiState
 import java.time.Instant
 import java.time.ZoneId
@@ -50,7 +56,7 @@ fun ComfortMeterScreen(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "COMFORT METER",
+            text = stringResource(R.string.heading_comfort_meter),
             color = colors.heading,
             fontFamily = FontFamily.Serif,
             fontSize = 18.sp,
@@ -61,26 +67,28 @@ fun ComfortMeterScreen(
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             ComfortDial(
-                tempF = state.displayTempF ?: MeterConstants.tempMin,
-                humidity = state.displayHumidity ?: MeterConstants.humidMin,
+                tempF = state.displayTempF ?: MeterConstants.TEMP_MIN,
+                humidity = state.displayHumidity ?: MeterConstants.HUMID_MIN,
                 theme = state.theme,
                 modifier = Modifier.fillMaxWidth(0.92f),
             )
 
-            Stand(colors = colors)
+            Stand(colors = colors, modifier = Modifier.offset(y = (-4).dp))
         }
 
         if (state.hasReading) {
             Spacer(modifier = Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 Text(
-                    text = "${state.displayTempF?.let { "%.1f".format(it) } ?: "--"} °F",
+                    text = state.displayTempF?.let { stringResource(R.string.reading_temp_f, it) }
+                        ?: stringResource(R.string.reading_temp_missing),
                     color = colors.reading,
                     fontFamily = FontFamily.Serif,
                     fontSize = 16.sp,
                 )
                 Text(
-                    text = "${state.displayHumidity?.let { "%.0f".format(it) } ?: "--"} % RH",
+                    text = state.displayHumidity?.let { stringResource(R.string.reading_humidity, it) }
+                        ?: stringResource(R.string.reading_humidity_missing),
                     color = colors.reading,
                     fontFamily = FontFamily.Serif,
                     fontSize = 16.sp,
@@ -112,7 +120,7 @@ fun ComfortMeterScreen(
         state.updatedAtMillis?.let { millis ->
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Last updated ${formatUpdatedAt(millis)}",
+                text = stringResource(R.string.last_updated, formatUpdatedAt(millis)),
                 color = colors.updated,
                 fontFamily = FontFamily.Serif,
                 fontSize = 12.sp,
@@ -134,27 +142,29 @@ fun ComfortMeterScreen(
 }
 
 @Composable
-private fun Stand(colors: MeterColors) {
-    Box(
-        modifier = Modifier
-            .width(8.dp)
-            .height(56.dp)
-            .shadow(6.dp, RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp), clip = false)
-            .background(
-                Brush.horizontalGradient(listOf(colors.brassDark, colors.brassLight, colors.brassDark)),
-                RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp),
-            ),
-    )
-    Box(
-        modifier = Modifier
-            .width(120.dp)
-            .height(10.dp)
-            .shadow(4.dp, RoundedCornerShape(5.dp), clip = false)
-            .background(
-                Brush.verticalGradient(listOf(colors.brassLight, colors.brassDark)),
-                RoundedCornerShape(5.dp),
-            ),
-    )
+private fun Stand(colors: MeterColors, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .width(8.dp)
+                .height(56.dp)
+                .shadow(6.dp, RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp), clip = false)
+                .background(
+                    Brush.horizontalGradient(listOf(colors.brassDark, colors.brassLight, colors.brassDark)),
+                    RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .width(120.dp)
+                .height(10.dp)
+                .shadow(4.dp, RoundedCornerShape(5.dp), clip = false)
+                .background(
+                    Brush.verticalGradient(listOf(colors.brassLight, colors.brassDark)),
+                    RoundedCornerShape(5.dp),
+                ),
+        )
+    }
 }
 
 @Composable
@@ -165,7 +175,6 @@ private fun ComfortBadge(
 ) {
     val background = if (comfortable) colors.badgeComfortBg else colors.badgeUncomfortBg
     val foreground = if (comfortable) colors.badgeComfortFg else colors.badgeUncomfortFg
-    val border = if (comfortable) colors.badgeComfortBorder else colors.badgeUncomfortBorder
 
     Text(
         text = message.uppercase(),
@@ -179,7 +188,85 @@ private fun ComfortBadge(
     )
 }
 
+@Composable
 private fun formatUpdatedAt(millis: Long): String {
-    val formatter = DateTimeFormatter.ofPattern("HH:mm")
+    val formatter = DateTimeFormatter.ofPattern(stringResource(R.string.time_updated_format))
     return Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(formatter)
+}
+
+@Preview(name = "Screen · waiting", showBackground = true, backgroundColor = 0xFF12100E, widthDp = 400, heightDp = 780)
+@Composable
+private fun ComfortMeterScreenWaitingPreview() {
+    ComfortMeterScreen(
+        state = PreviewSamples.waiting(),
+        colors = meterColors(DialTheme.Dark),
+    )
+}
+
+@Preview(name = "Screen · outside comfort (dark)", showBackground = true, backgroundColor = 0xFF12100E, widthDp = 400, heightDp = 780)
+@Composable
+private fun ComfortMeterScreenOutsideDarkPreview() {
+    ComfortMeterScreen(
+        state = PreviewSamples.outsideComfortDark(),
+        colors = meterColors(DialTheme.Dark),
+    )
+}
+
+@Preview(name = "Screen · in comfort (dark)", showBackground = true, backgroundColor = 0xFF12100E, widthDp = 400, heightDp = 780)
+@Composable
+private fun ComfortMeterScreenComfortDarkPreview() {
+    ComfortMeterScreen(
+        state = PreviewSamples.inComfortDark(),
+        colors = meterColors(DialTheme.Dark),
+    )
+}
+
+@Preview(name = "Screen · in comfort (light)", showBackground = true, backgroundColor = 0xFFF5F0E8, widthDp = 400, heightDp = 780)
+@Composable
+private fun ComfortMeterScreenComfortLightPreview() {
+    ComfortMeterScreen(
+        state = PreviewSamples.inComfortLight(),
+        colors = meterColors(DialTheme.Light),
+    )
+}
+
+@Preview(name = "Screen · sensor error", showBackground = true, backgroundColor = 0xFF12100E, widthDp = 400, heightDp = 780)
+@Composable
+private fun ComfortMeterScreenErrorPreview() {
+    ComfortMeterScreen(
+        state = PreviewSamples.sensorError(),
+        colors = meterColors(DialTheme.Dark),
+    )
+}
+
+@Preview(name = "Stand · dark", showBackground = true, backgroundColor = 0xFF12100E, widthDp = 160, heightDp = 120)
+@Composable
+private fun StandDarkPreview() {
+    Stand(colors = meterColors(DialTheme.Dark))
+}
+
+@Preview(name = "Stand · light", showBackground = true, backgroundColor = 0xFFF5F0E8, widthDp = 160, heightDp = 120)
+@Composable
+private fun StandLightPreview() {
+    Stand(colors = meterColors(DialTheme.Light))
+}
+
+@Preview(name = "Badge · comfort", showBackground = true, backgroundColor = 0xFF12100E, widthDp = 220, heightDp = 48)
+@Composable
+private fun ComfortBadgeComfortPreview() {
+    ComfortBadge(
+        message = stringResource(R.string.comfort_in_zone),
+        comfortable = true,
+        colors = meterColors(DialTheme.Dark),
+    )
+}
+
+@Preview(name = "Badge · outside comfort", showBackground = true, backgroundColor = 0xFF12100E, widthDp = 260, heightDp = 48)
+@Composable
+private fun ComfortBadgeOutsidePreview() {
+    ComfortBadge(
+        message = stringResource(R.string.comfort_outside_zone),
+        comfortable = false,
+        colors = meterColors(DialTheme.Dark),
+    )
 }
