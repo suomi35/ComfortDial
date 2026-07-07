@@ -11,28 +11,52 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-/** Fetches sunrise/sunset for dial theming only — not used for meter readings. */
+/** Fetches Open-Meteo sun times and optional current weather for dial readings. */
 class WeatherRepository(
     private val client: OkHttpClient = OkHttpClient(),
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
     suspend fun fetchSunSchedule(lat: Double, lon: Double): SunSchedule = withContext(Dispatchers.IO) {
-        val url = "https://api.open-meteo.com/v1/forecast".toHttpUrl().newBuilder()
+        parseSunSchedule(fetchResponse(lat, lon, includeCurrent = false))
+    }
+
+    suspend fun fetchWeatherBundle(lat: Double, lon: Double): WeatherBundle = withContext(Dispatchers.IO) {
+        val data = fetchResponse(lat, lon, includeCurrent = true)
+        val current = data.current ?: error("No current weather in response")
+        WeatherBundle(
+            reading = WeatherReading(
+                tempF = current.temperature2m,
+                humidity = current.relativeHumidity2m,
+            ),
+            sunSchedule = parseSunSchedule(data),
+        )
+    }
+
+    private fun fetchResponse(lat: Double, lon: Double, includeCurrent: Boolean): OpenMeteoResponse {
+        val urlBuilder = "https://api.open-meteo.com/v1/forecast".toHttpUrl().newBuilder()
             .addQueryParameter("latitude", lat.toString())
             .addQueryParameter("longitude", lon.toString())
             .addQueryParameter("daily", "sunrise,sunset")
             .addQueryParameter("forecast_days", "2")
             .addQueryParameter("timezone", "auto")
-            .build()
+        if (includeCurrent) {
+            urlBuilder
+                .addQueryParameter("current", "temperature_2m,relative_humidity_2m")
+                .addQueryParameter("temperature_unit", "fahrenheit")
+        }
+        val url = urlBuilder.build()
 
         val request = Request.Builder().url(url).get().build()
         val response = client.newCall(request).execute()
         if (!response.isSuccessful) {
-            error("Sun schedule API returned ${response.code}")
+            error("Weather API returned ${response.code}")
         }
 
-        val body = response.body?.string() ?: error("Empty sun schedule response")
-        val data = json.decodeFromString<OpenMeteoResponse>(body)
+        val body = response.body?.string() ?: error("Empty weather response")
+        return json.decodeFromString(body)
+    }
+
+    private fun parseSunSchedule(data: OpenMeteoResponse): SunSchedule {
         val daily = data.daily ?: error("No daily data in response")
         if (daily.sunrise.size < 2 || daily.sunset.size < 2) {
             error("No sunrise/sunset in response")
@@ -43,7 +67,7 @@ class WeatherRepository(
             java.time.ZonedDateTime.now(ZoneOffset.ofTotalSeconds(offset)).format(formatter)
         }
 
-        SunSchedule(
+        return SunSchedule(
             currentTimeIso = currentTime,
             todaySunriseIso = daily.sunrise[0],
             todaySunsetIso = daily.sunset[0],
