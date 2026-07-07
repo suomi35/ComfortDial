@@ -40,6 +40,21 @@
     <string name="sensor_barometer_humidity_scale">barometer → humidity scale</string>
     <string name="sensor_barometer">barometer</string>
     <string name="sensor_none_detected">No environmental sensors detected on this device</string>
-    <string name="sensor_device_summary">Device: %1$s %2$s</string>
-    <string name="sensor_pressure_suffix">%1$.1f hPa</string>
+    <string name="using_device_sensors">Using device sensors</string>
+
+    <!-- Settings -->
+    <string name="settings_cd">Settings</string>
+    <string name="settings_title">Data source</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_data_source_device">Device</string>
+    <string name="settings_data_source_location">Location</string>
+    <string name="settings_data_source_device_description">Use sensors on this device</string>
+    <string name="settings_data_source_location_description">Use weather at your GPS location</string>
+
+    <!-- Location weather -->
+    <string name="weather_location_unknown">Your location</string>
+    <string name="status_waiting_location">Waiting for GPS location…</string>
+    <string name="status_waiting_weather">Waiting for weather data…</string>
+    <string name="status_location_permission_needed">Location permission is required for weather data</string>
+    <string name="status_weather_fetch_failed">Could not load weather: %1$s</string>
 </resources>
