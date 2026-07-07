@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
@@ -23,22 +24,37 @@ class MainActivity : ComponentActivity() {
     ) { grants ->
         if (grants.values.any { it }) {
             viewModel.onLocationPermissionGranted()
+        } else {
+            viewModel.onLocationPermissionDenied()
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        requestLocationIfNeeded()
 
         setContent {
             val state by viewModel.uiState.collectAsState()
             val colors = meterColors(state.theme)
-            ComfortMeterScreen(state = state, colors = colors)
+
+            LaunchedEffect(state.requestLocationPermission) {
+                if (state.requestLocationPermission) {
+                    viewModel.consumeLocationPermissionRequest()
+                    requestLocationPermission()
+                }
+            }
+
+            ComfortMeterScreen(
+                state = state,
+                colors = colors,
+                onOpenSettings = viewModel::openSettings,
+                onDismissSettings = viewModel::dismissSettings,
+                onDataSourceSelected = viewModel::setDataSource,
+            )
         }
     }
 
-    private fun requestLocationIfNeeded() {
+    private fun requestLocationPermission() {
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
         val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED) {
