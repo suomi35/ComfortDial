@@ -1,14 +1,20 @@
 package com.comfortdials.viewmodel
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.comfortdials.R
+import com.comfortdials.data.DataSourcePreferences
 import com.comfortdials.data.DeviceSensorRepository
 import com.comfortdials.data.GeoLocation
 import com.comfortdials.data.LocationRepository
+import com.comfortdials.data.PlaceNameRepository
 import com.comfortdials.data.SunThemeLogic
 import com.comfortdials.data.WeatherRepository
-import com.comfortdials.R
+import com.comfortdials.model.DataSource
 import com.comfortdials.model.DialTheme
 import com.comfortdials.model.MeterConstants
 import com.comfortdials.model.MeterGeometry
@@ -34,6 +40,9 @@ data class ComfortMeterUiState(
     val statusMessage: String? = null,
     val isError: Boolean = false,
     val sensorSummary: String = "",
+    val dataSource: DataSource = DataSource.Device,
+    val settingsOpen: Boolean = false,
+    val requestLocationPermission: Boolean = false,
 )
 
 class ComfortMeterViewModel(application: Application) : AndroidViewModel(application) {
@@ -41,30 +50,97 @@ class ComfortMeterViewModel(application: Application) : AndroidViewModel(applica
     private val sensorRepository = DeviceSensorRepository(application)
     private val weatherRepository = WeatherRepository()
     private val locationRepository = LocationRepository(application)
+    private val placeNameRepository = PlaceNameRepository(application)
+    private val dataSourcePreferences = DataSourcePreferences(application)
 
     private val _uiState = MutableStateFlow(
         ComfortMeterUiState(statusMessage = app.getString(R.string.status_waiting_sensors)),
     )
     val uiState: StateFlow<ComfortMeterUiState> = _uiState.asStateFlow()
 
+    private var dataSource = dataSourcePreferences.get()
     private var sunSchedule: SunSchedule? = null
     private var latestSensorTempF: Float? = null
     private var latestSensorHumidity: Float? = null
+    private var latestWeatherTempF: Float? = null
+    private var latestWeatherHumidity: Float? = null
     private var sensorCapabilities = sensorRepository.capabilities
     private var location: GeoLocation? = null
     private var themeJob: Job? = null
-    private var lastSensorUpdateMillis: Long = 0L
+    private var weatherJob: Job? = null
+    private var lastReadingUpdateMillis: Long = 0L
 
     init {
         applySunSchedule(SunThemeLogic.fallbackSchedule())
         observeSensors()
-        startThemeRefresh()
+        _uiState.update { it.copy(dataSource = dataSource) }
+        when (dataSource) {
+            DataSource.Device -> {
+                startThemeRefresh()
+                publishReading()
+            }
+            DataSource.Location -> startWeatherRefresh()
+        }
+    }
+
+    fun openSettings() {
+        _uiState.update { it.copy(settingsOpen = true) }
+    }
+
+    fun dismissSettings() {
+        _uiState.update { it.copy(settingsOpen = false) }
+    }
+
+    fun setDataSource(source: DataSource) {
+        if (source == dataSource) {
+            dismissSettings()
+            return
+        }
+        dataSource = source
+        dataSourcePreferences.set(source)
+        weatherJob?.cancel()
+        _uiState.update {
+            it.copy(
+                dataSource = source,
+                settingsOpen = false,
+                requestLocationPermission = false,
+            )
+        }
+        when (source) {
+            DataSource.Device -> {
+                _uiState.update { it.copy(sensorSummary = app.getString(R.string.using_device_sensors)) }
+                startThemeRefresh()
+                publishReading()
+            }
+            DataSource.Location -> {
+                themeJob?.cancel()
+                startWeatherRefresh()
+            }
+        }
     }
 
     fun onLocationPermissionGranted() {
-        viewModelScope.launch {
-            refreshSunSchedule(initial = true)
+        _uiState.update { it.copy(requestLocationPermission = false) }
+        if (dataSource == DataSource.Location) {
+            viewModelScope.launch { refreshWeatherReading(initial = true) }
+        } else {
+            viewModelScope.launch { refreshSunSchedule(initial = true) }
         }
+    }
+
+    fun onLocationPermissionDenied() {
+        _uiState.update {
+            it.copy(
+                requestLocationPermission = false,
+                statusMessage = app.getString(R.string.status_location_permission_needed),
+                isError = true,
+            )
+        }
+        restNeedles()
+    }
+
+    fun consumeLocationPermissionRequest() {
+        _uiState.update { it.copy(requestLocationPermission = false) }
     }
 
     private fun observeSensors() {
@@ -73,26 +149,47 @@ class ComfortMeterViewModel(application: Application) : AndroidViewModel(applica
                 sensorCapabilities = snapshot
                 latestSensorTempF = snapshot.tempF
                 latestSensorHumidity = snapshot.humidity
-                if (snapshot.tempF != null || snapshot.humidity != null) {
-                    lastSensorUpdateMillis = System.currentTimeMillis()
+                if (dataSource == DataSource.Device) {
+                    if (snapshot.tempF != null || snapshot.humidity != null) {
+                        lastReadingUpdateMillis = System.currentTimeMillis()
+                    }
+                    _uiState.update { it.copy(sensorSummary = app.getString(R.string.using_device_sensors)) }
+                    publishReading()
                 }
-                _uiState.update { it.copy(sensorSummary = buildSensorSummary(snapshot)) }
-                publishReading()
             }
         }
     }
 
     private fun startThemeRefresh() {
+        if (dataSource != DataSource.Device) return
+        themeJob?.cancel()
         viewModelScope.launch {
             refreshSunSchedule(initial = true)
-            while (isActive) {
+            while (isActive && dataSource == DataSource.Device) {
                 delay(THEME_REFRESH_INTERVAL_MS.milliseconds)
                 refreshSunSchedule(initial = false)
             }
         }
     }
 
+    private fun startWeatherRefresh() {
+        weatherJob?.cancel()
+        weatherJob = viewModelScope.launch {
+            refreshWeatherReading(initial = true)
+            while (isActive && dataSource == DataSource.Location) {
+                delay(WEATHER_REFRESH_INTERVAL_MS.milliseconds)
+                refreshWeatherReading(initial = false)
+            }
+        }
+    }
+
     private suspend fun refreshSunSchedule(initial: Boolean) {
+        if (!hasLocationPermission()) {
+            if (initial || sunSchedule == null) {
+                applySunSchedule(SunThemeLogic.fallbackSchedule())
+            }
+            return
+        }
         runCatching {
             location = locationRepository.currentLocation() ?: location
             val coords = location
@@ -108,16 +205,85 @@ class ComfortMeterViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    private suspend fun refreshWeatherReading(initial: Boolean) {
+        if (!hasLocationPermission()) {
+            restNeedles()
+            _uiState.update {
+                it.copy(
+                    statusMessage = app.getString(R.string.status_location_permission_needed),
+                    isError = true,
+                    requestLocationPermission = true,
+                    sensorSummary = "",
+                )
+            }
+            return
+        }
+
+        runCatching {
+            location = locationRepository.currentLocation() ?: location
+            val coords = location ?: run {
+                restNeedles()
+                _uiState.update {
+                    it.copy(
+                        statusMessage = app.getString(R.string.status_waiting_location),
+                        isError = false,
+                        sensorSummary = "",
+                    )
+                }
+                return
+            }
+
+            val bundle = weatherRepository.fetchWeatherBundle(coords.latitude, coords.longitude)
+            latestWeatherTempF = bundle.reading.tempF
+            latestWeatherHumidity = bundle.reading.humidity
+            lastReadingUpdateMillis = bundle.reading.fetchedAtMillis
+            applySunSchedule(bundle.sunSchedule)
+            val placeName = placeNameRepository.placeName(coords.latitude, coords.longitude)
+            _uiState.update {
+                it.copy(
+                    sensorSummary = placeName ?: app.getString(R.string.weather_location_unknown),
+                )
+            }
+            publishReading()
+        }.onFailure { error ->
+            if (initial) {
+                restNeedles()
+            }
+            _uiState.update {
+                it.copy(
+                    statusMessage = app.getString(R.string.status_weather_fetch_failed, error.message ?: ""),
+                    isError = true,
+                    sensorSummary = "",
+                )
+            }
+        }
+    }
+
     private fun publishReading() {
-        val tempF = latestSensorTempF
-        val humidity = latestSensorHumidity
+        val tempF: Float?
+        val humidity: Float?
+
+        when (dataSource) {
+            DataSource.Device -> {
+                tempF = latestSensorTempF
+                humidity = latestSensorHumidity
+            }
+            DataSource.Location -> {
+                tempF = latestWeatherTempF
+                humidity = latestWeatherHumidity
+            }
+        }
 
         if (tempF == null || humidity == null) {
             restNeedles()
             _uiState.update {
                 it.copy(
-                    statusMessage = missingSensorMessage(tempF, humidity),
-                    isError = sensorCapabilities.hasTemperatureSensor == false &&
+                    statusMessage = when (dataSource) {
+                        DataSource.Device -> missingSensorMessage(tempF, humidity)
+                        DataSource.Location -> app.getString(R.string.status_waiting_weather)
+                    },
+                    isError = dataSource == DataSource.Device &&
+                        sensorCapabilities.hasTemperatureSensor == false &&
                         sensorCapabilities.hasBarometer == false &&
                         sensorCapabilities.hasHumiditySensor == false,
                 )
@@ -139,7 +305,7 @@ class ComfortMeterViewModel(application: Application) : AndroidViewModel(applica
                 } else {
                     app.getString(R.string.comfort_outside_zone)
                 },
-                updatedAtMillis = lastSensorUpdateMillis.takeIf { ts -> ts > 0L },
+                updatedAtMillis = lastReadingUpdateMillis.takeIf { ts -> ts > 0L },
                 statusMessage = null,
                 isError = false,
             )
@@ -193,6 +359,8 @@ class ComfortMeterViewModel(application: Application) : AndroidViewModel(applica
             it.copy(theme = if (isDay) DialTheme.Light else DialTheme.Dark)
         }
 
+        if (dataSource != DataSource.Device) return
+
         val now = System.currentTimeMillis()
         val nextAt = when {
             isDay -> schedule.todaySunsetMillis
@@ -207,25 +375,14 @@ class ComfortMeterViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    private fun buildSensorSummary(snapshot: com.comfortdials.data.SensorSnapshot): String {
-        val parts = buildList {
-            when {
-                snapshot.hasTemperatureSensor -> add(app.getString(R.string.sensor_temperature_sensor))
-                snapshot.tempFromBattery -> add(app.getString(R.string.sensor_battery_temperature))
-            }
-            if (snapshot.hasHumiditySensor) add(app.getString(R.string.sensor_humidity_sensor))
-            if (snapshot.humidityFromBarometer) add(app.getString(R.string.sensor_barometer_humidity_scale))
-            else if (snapshot.hasBarometer) add(app.getString(R.string.sensor_barometer))
-        }
-        if (parts.isEmpty()) return app.getString(R.string.sensor_none_detected)
-        val deviceList = parts.joinToString(app.getString(R.string.list_separator))
-        val pressure = snapshot.pressureHpa?.let {
-            app.getString(R.string.sensor_pressure_suffix, it)
-        } ?: ""
-        return app.getString(R.string.sensor_device_summary, deviceList, pressure)
+    private fun hasLocationPermission(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_COARSE_LOCATION)
+        return fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED
     }
 
     companion object {
         private const val THEME_REFRESH_INTERVAL_MS = 60 * 60 * 1000L
+        private const val WEATHER_REFRESH_INTERVAL_MS = 60_000L
     }
 }
