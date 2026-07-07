@@ -1,7 +1,9 @@
 package com.comfortdials.model
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -15,12 +17,12 @@ data class BearingRange(val min: Float, val max: Float)
 object MeterConstants {
     val pivotTemp = Pivot(370f, 308f)
     val pivotHumid = Pivot(130f, 308f)
-    const val needleLen = 285f
-    const val innerLen = 268f
-    const val tempMin = 20f
-    const val tempMax = 100f
-    const val humidMin = 20f
-    const val humidMax = 100f
+    const val NEEDLE_LEN = 285f
+    const val INNER_LEN = 268f
+    const val TEMP_MIN = 20f
+    const val TEMP_MAX = 100f
+    const val HUMID_MIN = 20f
+    const val HUMID_MAX = 100f
     val comfortTemp = 64f to 76f
     val comfortHumid = 50f to 74f
     val tempBearing = BearingRange(-86f, -36f)
@@ -29,10 +31,10 @@ object MeterConstants {
     val majorTicks = listOf(20, 40, 60, 80, 100)
     val celsiusTicks = listOf(0, 10, 20, 30, 40)
 
-    const val legendOffsetHorizontal = 12f
-    const val legendOffsetHorizontalFahrenheit = 8f
-    const val legendOffsetVertical = 6f
-    const val legendOffsetVerticalCelsius = 6.15f
+    const val LEGEND_OFFSET_HORIZONTAL = 6f
+    const val LEGEND_OFFSET_HORIZONTAL_FAHRENHEIT = 10f
+    const val LEGEND_OFFSET_VERTICAL = 6f
+    const val LEGEND_OFFSET_VERTICAL_CELSIUS = 6.15f
 }
 
 object MeterGeometry {
@@ -51,15 +53,15 @@ object MeterGeometry {
 
     fun tempBearing(tempF: Float) = bearingFor(
         tempF,
-        MeterConstants.tempMin,
-        MeterConstants.tempMax,
+        MeterConstants.TEMP_MIN,
+        MeterConstants.TEMP_MAX,
         MeterConstants.tempBearing,
     )
 
     fun humidBearing(humid: Float) = bearingFor(
         humid,
-        MeterConstants.humidMin,
-        MeterConstants.humidMax,
+        MeterConstants.HUMID_MIN,
+        MeterConstants.HUMID_MAX,
         MeterConstants.humidBearing,
     )
 
@@ -108,7 +110,7 @@ object MeterGeometry {
     private data class Segment(val x1: Float, val y1: Float, val x2: Float, val y2: Float)
 
     private fun needleSeg(pivot: Pivot, bearing: Float): Segment {
-        val tip = pointOnArc(pivot, bearing, MeterConstants.needleLen)
+        val tip = pointOnArc(pivot, bearing, MeterConstants.NEEDLE_LEN)
         return Segment(pivot.x, pivot.y, tip.x, tip.y)
     }
 
@@ -124,12 +126,12 @@ object MeterGeometry {
         val (hLo, hHi) = MeterConstants.comfortHumid
         val pT = MeterConstants.pivotTemp
         val pH = MeterConstants.pivotHumid
-        val corners = listOf(
+        val corners = listOfNotNull(
             intersect(needleSeg(pT, tempBearing(tLo)), needleSeg(pH, humidBearing(hHi))),
             intersect(needleSeg(pT, tempBearing(tHi)), needleSeg(pH, humidBearing(hHi))),
             intersect(needleSeg(pT, tempBearing(tHi)), needleSeg(pH, humidBearing(hLo))),
             intersect(needleSeg(pT, tempBearing(tLo)), needleSeg(pH, humidBearing(hLo))),
-        ).filterNotNull()
+        )
 
         return if (corners.size < 3) {
             Path().apply {
@@ -148,13 +150,6 @@ object MeterGeometry {
         }
     }
 
-    fun comfortLabelTransform(polygon: Path): Pair<Offset, Float> {
-        val bounds = polygon.getBounds()
-        val cx = bounds.center.x
-        val cy = bounds.center.y + 2f
-        return Offset(cx, cy) to 64f
-    }
-
     fun needleCross(temp: Float, humid: Float): Offset? {
         return intersect(
             needleSeg(MeterConstants.pivotTemp, tempBearing(temp)),
@@ -164,31 +159,36 @@ object MeterGeometry {
 
     fun inComfortZone(temp: Float, humid: Float, polygon: Path): Boolean {
         val cross = needleCross(temp, humid) ?: return isInComfortRange(temp, humid)
-        return polygon.contains(cross)
+        return polygon.containsPoint(cross)
     }
 
     fun isInComfortRange(temp: Float, humid: Float): Boolean {
         val (tLo, tHi) = MeterConstants.comfortTemp
         val (hLo, hHi) = MeterConstants.comfortHumid
-        return temp in tLo..tHi && humid in hLo..hHi
+        return temp in tLo..tHi && humid >= hLo && humid <= hHi
+    }
+
+    private fun Path.containsPoint(point: Offset): Boolean {
+        val bounds = getBounds()
+        if (!bounds.contains(point)) return false
+        val rect = Rect(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        val region = android.graphics.Region()
+        region.setPath(
+            asAndroidPath(),
+            android.graphics.Region(
+                rect.left.toInt(),
+                rect.top.toInt(),
+                rect.right.toInt(),
+                rect.bottom.toInt(),
+            ),
+        )
+        return region.contains(point.x.toInt(), point.y.toInt())
     }
 }
 
 enum class ScaleSide { Left, Right }
 
 enum class DialTheme { Light, Dark }
-
-data class ComfortReading(
-    val tempF: Float,
-    val humidity: Float,
-    val source: ReadingSource,
-    val updatedAtMillis: Long,
-)
-
-enum class ReadingSource {
-    DeviceSensors,
-    WeatherApi,
-}
 
 data class SunSchedule(
     val currentTimeIso: String,
