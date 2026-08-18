@@ -1,4 +1,4 @@
-# Comfort Dials — Android
+# Comfort Dial — Android
 
 Jetpack Compose port of the Comfort Meter web app, tuned for on-device environmental sensors (humidity, ambient temperature, barometer) on Samsung Galaxy and similar hardware.
 
